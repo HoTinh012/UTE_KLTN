@@ -1,0 +1,43 @@
+/**
+ * Migration Script: Push Local MockData to Firebase Firestore
+ * INSTRUCTIONS: 
+ * 1. Open index.html in browser via Live Server.
+ * 2. Open Console (F12).
+ * 3. Type: import('./scripts/migrate_to_firebase.js');
+ */
+
+import { db } from '../assets/js/config/firebase-config.js';
+import { collection, doc, setDoc, addDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+import { defaultData } from '../assets/js/services/dataService.js';
+
+async function migrate() {
+    console.log("Starting migration to Firebase Firestore...");
+
+    try {
+        // 1. Migrate Users
+        console.log("Migrating Users...");
+        for (const user of defaultData.Data) {
+            await setDoc(doc(db, "users", user.Email.toLowerCase()), user);
+        }
+
+        // 2. Migrate Periods
+        console.log("Migrating Periods...");
+        for (const period of defaultData.Dot) {
+            await addDoc(collection(db, "periods"), period);
+        }
+
+        // 3. Migrate Quotas
+        console.log("Migrating Quotas...");
+        for (const quota of defaultData.Quota) {
+            await addDoc(collection(db, "quotas"), quota);
+        }
+
+        console.log("✅ Migration Successful! Refresh the page to see live data.");
+        alert("Dữ liệu đã được đẩy lên Firebase thành công!");
+    } catch (e) {
+        console.error("❌ Migration Failed:", e);
+        alert("Lỗi khi di chuyển dữ liệu: " + e.message);
+    }
+}
+
+migrate();
