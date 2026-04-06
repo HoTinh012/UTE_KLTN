@@ -3136,6 +3136,14 @@ export const dbData = {
       "Role": "Student",
       "Major": "TMĐT",
       "HeDaoTao": "Đại trà"
+    },
+    {
+      "Email": "hosytinh04@gmail.com",
+      "MS": "2962121323",
+      "Ten": "Hồ Sĩ Tịnh",
+      "Role": "TBM",
+      "Major": "QLCN",
+      "HeDaoTao": ""
     }
   ],
   "Quota": [

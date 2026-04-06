@@ -3137,6 +3137,14 @@
         "Role": "Student",
         "Major": "TM\u0110T",
         "HeDaoTao": "\u0110a\u0323i tra\u0300"
+      },
+      {
+        "Email": "hosytinh04@gmail.com",
+        "MS": "2962121323",
+        "Ten": "H\u1ED3 S\u0129 T\u1ECBnh",
+        "Role": "TBM",
+        "Major": "QLCN",
+        "HeDaoTao": ""
       }
     ],
     "Quota": [

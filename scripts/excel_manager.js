@@ -1,22 +1,50 @@
 const xlsx = require('xlsx');
 const fs = require('fs');
 const path = require('path');
+const https = require('https');
 
 const EXCEL_FILE = 'Data KLTN.xlsx';
 const JSON_FILE = 'data.json';
 const JS_FILE = path.join(__dirname, '..', 'assets', 'js', 'database.js');
 
 /**
+ * Download file from URL
+ */
+function downloadFile(url, dest) {
+    return new Promise((resolve, reject) => {
+        https.get(url, (response) => {
+            const { statusCode } = response;
+            if ([301, 302, 307, 308].includes(statusCode)) {
+                // Follow redirects
+                return downloadFile(response.headers.location, dest).then(resolve).catch(reject);
+            }
+            if (statusCode !== 200) {
+                return reject(new Error(`Failed to download: ${statusCode}`));
+            }
+            const file = fs.createWriteStream(dest);
+            response.pipe(file);
+            file.on('finish', () => {
+                file.close();
+                resolve();
+            });
+        }).on('error', (err) => {
+            fs.unlink(dest, () => {});
+            reject(err);
+        });
+    });
+}
+
+/**
  * Export Excel sheets to data.json and/or database.js
  */
-function exportToJson(exportJs = false) {
-    console.log(`Reading ${EXCEL_FILE}...`);
-    if (!fs.existsSync(EXCEL_FILE)) {
-        console.error(`Error: ${EXCEL_FILE} not found.`);
+function exportToJson(sourceFile = EXCEL_FILE, exportJs = false) {
+    console.log(`Reading ${sourceFile}...`);
+    if (!fs.existsSync(sourceFile)) {
+        console.error(`Error: ${sourceFile} not found.`);
         return;
     }
 
-    const workbook = xlsx.readFile(EXCEL_FILE);
+    const workbook = xlsx.readFile(sourceFile);
     const result = {};
 
     workbook.SheetNames.forEach(sheetName => {
@@ -66,14 +94,51 @@ function importFromToExcel() {
     console.log(`✅ Written back to ${EXCEL_FILE}`);
 }
 
-// CLI usage
-const args = process.argv.slice(2);
-if (args.includes('--export-js')) {
-    exportToJson(true);
-} else if (args.includes('--export')) {
-    exportToJson(false);
-} else if (args.includes('--import')) {
-    importFromToExcel();
-} else {
-    console.log("Usage: node scripts/excel_manager.js [--export | --export-js | --import]");
+async function run() {
+    // CLI usage
+    const args = process.argv.slice(2);
+    
+    if (args.includes('--gsheet')) {
+        const gsheetIndex = args.indexOf('--gsheet');
+        let rawUrl = args[gsheetIndex + 1];
+        
+        if (!rawUrl || rawUrl.startsWith('--')) {
+            console.error("Error: --gsheet requires a URL.");
+            return;
+        }
+
+        // Convert short edit link to export link if needed
+        let exportUrl = rawUrl;
+        if (rawUrl.includes('/edit')) {
+            exportUrl = rawUrl.split('/edit')[0] + '/export?format=xlsx';
+        }
+
+        console.log(`🔄 Downloading from Google Sheets: ${exportUrl}`);
+        try {
+            await downloadFile(exportUrl, EXCEL_FILE); // Save as backup and primary source
+            console.log(`✅ Data synced to local ${EXCEL_FILE}`);
+            
+            // Auto run export if bundled with gsheet
+            if (args.includes('--export-js')) {
+                exportToJson(EXCEL_FILE, true);
+            }
+        } catch (e) {
+            console.error(`❌ Failed to sync from Google Sheets: ${e.message}`);
+        }
+        return;
+    }
+
+    if (args.includes('--export-js')) {
+        exportToJson(EXCEL_FILE, true);
+    } else if (args.includes('--export')) {
+        exportToJson(EXCEL_FILE, false);
+    } else if (args.includes('--import')) {
+        importFromToExcel();
+    } else {
+        console.log("Usage:");
+        console.log("  node scripts/excel_manager.js [--export | --export-js | --import]");
+        console.log("  node scripts/excel_manager.js --gsheet [URL] [--export-js]");
+    }
 }
+
+run();
